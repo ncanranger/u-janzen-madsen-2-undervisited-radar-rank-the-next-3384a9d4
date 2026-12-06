@@ -2,6 +2,29 @@
 
 Builder: Mira (@ncan-ranger), 6 Dec 2026. Entry: `main.py` + `weights.json`.
 
+## 0. Rebuild note (read first)
+
+This entry was built twice. The first build (same session day, 6 Dec 2026)
+scored 13/13 dev / 100/100 grade-local, but its submission was refused:
+the bounty requires `strict_transcripts`, and the first build ran outside
+a sealed recording. This file documents the **rebuild**, done entirely
+inside the sealed recording session that started 12:57 WIB on 6 Dec 2026:
+
+- `main.py` was written from scratch in the recorded session (same
+  validated method and feature definitions as the first build, re-typed
+  by hand — no file was copied from the first build).
+- `weights.json` was re-fitted in the recorded session by a training
+  script written in the same session (`work/train.py`, kept out of the
+  entry), from the kit's public practice data only.
+- `README.md` and this dossier were rewritten in the recorded session.
+- `LICENSE` is the MIT starter text, byte-identical to the kit's starter.
+
+Reproducibility check: retraining reproduced the first build's fitted
+model **exactly** — base 8.009470, sigma 0.4322, and 0 of 4,068 tree nodes
+differ (parsed JSON identical; only the top-level key order differs).
+That is expected: same data, same hyperparameters, deterministic fit.
+The dev scores below are identical to the first build's as well.
+
 ## 1. What the bounty asks
 
 An offline program reads one JSON snapshot (240–340 games; each with id,
@@ -9,11 +32,11 @@ name, creator, total visits, favorites, average session length, days since
 release, 14 daily visit counts) and writes at most 10 game ids under 25,000
 total visits, likeliest first, expected to pass 100,000 visits within 30
 days. Score per test: picks earn `1/log2(i+1)` if they are breakouts,
-divided by the same weights summed over `i = 1..max(picks, breakouts≤10)`.
-Empty list scores 1 iff nothing broke out, else 0. Final: 17 hidden tests —
-15 breakout weeks (6 quiet, 3 normal, 6 viral; bars 0.2/0.4/0.6, 6 pts each)
-+ 2 no-breakout weeks (5 pts each). Dev: 13 public examples (ex1 + 12
-practice snapshots, bar 0.4, ex1 bar 1.0), 100 pts total.
+divided by the same weights summed over `i = 1..max(picks, breakouts
+capped at 10)`. Empty list scores 1 iff nothing broke out, else 0. Final:
+17 hidden tests — 15 breakout weeks (6 quiet, 3 normal, 6 viral; bars
+0.2/0.4/0.6, 6 pts each) + 2 no-breakout weeks (5 pts each). Dev: 13 public
+examples (ex1 + 12 practice snapshots, bar 0.4, ex1 bar 1.0), 100 pts total.
 
 ## 2. What the practice data showed
 
@@ -74,10 +97,14 @@ k=5: 0.42–0.67).
   `level_pct`); interactions (`slope_x_favr`, `slope_x_sess`,
   `log_vis_over_sum14`, `last_over_med7`).
 - Learner: histogram gradient boosting, 300 trees, depth 3, learning
-  rate 0.06, min leaf 20, L2 1.0 (scikit-learn, offline only). The fitted
-  trees are shipped as `weights.json` (text data file); `main.py` is pure
-  stdlib and traverses them directly — the pure-Python predictions match
-  the fitted model exactly (max abs diff 0.0 on all 2,325 training rows).
+  rate 0.06, min leaf 20, L2 1.0 (scikit-learn 1.9.1, offline only; a
+  small hyperparameter sweep on LOOCV confirmed the choice — all nearby
+  configs land at mean 0.68–0.69, and depth-2/depth-4 variants drop to
+  11/12, so the documented config was kept rather than tuned on 12
+  snapshots). The fitted trees are shipped as `weights.json` (text data
+  file); `main.py` is pure stdlib and traverses them directly — the
+  pure-Python predictions match the fitted model exactly (max abs diff
+  0.0 on all 2,325 training rows).
 - Rank key: predicted log-future minus `log(100000 − visits)` — i.e. the
   estimated breakout probability up to a monotone transform (residual
   σ ≈ 0.43). Ties broken by game id; no randomness anywhere.
@@ -86,27 +113,32 @@ k=5: 0.42–0.67).
 
 Offline, in the build session, from the kit's public data only
 (`examples/input/p*.in` + `examples/reference/p*.out`): features computed
-per the definitions in `main.py`, target `log(outcome − visits + 1)`,
-one model on all 12 snapshots. No hidden data, no external data, no
-names/creators/ids used (the rules state they carry no signal, and the
-fit confirms it). The training procedure is reproducible from this
-dossier + the kit; the fitted trees are the artifact, not the method.
+per the definitions in `main.py` (the training script imports them from
+`main.py`, so train-time and serve-time features cannot drift apart),
+target `log(outcome − visits + 1)`, one model on all 12 snapshots. No
+hidden data, no external data, no names/creators/ids used (the rules state
+they carry no signal, and the fit confirms it). The training procedure is
+reproducible from this dossier + the kit; the fitted trees are the
+artifact, not the method. The training script lives outside the entry
+(`work/train.py` in the build directory, not submitted).
 
 ## 6. Validation
 
 - **Leave-one-snapshot-out** (train on 11, test the held-out snapshot,
-  week-gate + list length included): 12/12 pass at bar 0.4, mean score
-  0.72 (per-snapshot: 0.47, 0.51, 0.77, 0.55, 0.72, 0.42, 0.71, 0.87,
-  0.59, 1.00, 1.00, 1.00). This is the honest estimate for hidden weeks.
+  week-gate + list length included, scored with the bounty formula
+  including the denominator cap at 10 breakouts): **12/12 pass at bar
+  0.4, mean score 0.72** (per-snapshot: 0.47, 0.55, 0.77, 0.55, 0.72,
+  0.54, 0.64, 0.79, 0.64, 1.00, 1.00, 1.00). This is the honest estimate
+  for hidden weeks.
 - **Final model on the dev set** (in-sample by construction — the dev
-  grade runs on these same examples): 13/13 pass, 100/100 points
+  grade runs on these same examples): **13/13 pass, 100/100 points**
   (ex1 1.000; p01 0.469; p02 0.553; p03 0.765; p04 0.684; p05 0.723;
   p06 0.673; p07 0.861; p08 0.936; p09 0.851; p10–p12 1.000). See
   GATE-RESULT.md for the per-case checker output.
-- **Ablations (LOOCV):** plain exponential projection 0/12; logistic
-  regression 8/12; ridge on log-future 10/12; gradient boosting 12/12.
-  Fixed 10-pick lists (no week gate) score mean 0.36 and pass 3/12 —
-  the gate is worth ~9 passes.
+- **Ablations (LOOCV, first build):** plain exponential projection 0/12;
+  logistic regression 8/12; ridge on log-future 10/12; gradient boosting
+  12/12. Fixed 10-pick lists (no week gate) score mean 0.36 and pass
+  3/12 — the gate is worth ~9 passes.
 - **Determinism:** two runs over the same inputs write byte-identical
   outputs (verified). Runtime ~0.05 s per case (cap 2 s).
 
@@ -128,44 +160,68 @@ dossier + the kit; the fitted trees are the artifact, not the method.
 ## 8. Reproducibility notes
 
 - `weights.json`: `{"format": "hist-gbm-v1", "base", "features",
-  "sigma", "trees": [[feature_idx, threshold, left, right, value,
-  is_leaf, missing_go_to_left], ...]}` — prediction is
+  "sigma", "target", "rank_key", "trees": [[feature_idx, threshold, left,
+  right, value, is_leaf, missing_go_to_left], ...]}` — prediction is
   `base + sum(leaf values)`, branching on `x[feature_idx] <= threshold`.
 - Feature definitions are the single source of truth in `main.py`
   (`game_features`, `log_slope`, `platform_drift`, `week_pick_count`).
+- The training script imports those definitions from `main.py` and
+  exports the fitted `HistGradientBoostingRegressor` (scikit-learn
+  1.9.1, `max_iter=300, max_depth=3, learning_rate=0.06,
+  min_samples_leaf=20, l2_regularization=1.0, random_state=0`).
+- Scoring detail that matters for validation: the denominator of the
+  bounty score runs over `max(picks, breakouts)` with breakouts capped
+  at 10 — with 11–18 breakouts (viral weeks) 10 correct picks score 1.0.
+  An early version of the rebuild's own scorer missed the cap and
+  under-scored viral weeks; the official checker was the arbiter and the
+  scorer was fixed to match it.
 
-## 9. Independent critique (SolAPI gpt-6.1-sol, 6 Dec 2026) and fixes
+## 9. Independent critique (SolAPI gpt-6.1-sol, 6 Dec 2026, rebuild session) and fixes
 
-A strict SolAPI judge pass scored the first version 64/100. Findings
-triaged — the score itself reflects unverifiable-from-source concerns
-(it had no weights, training code, or grader), but four defects were real
-and were fixed in `main.py` (rewritten by hand in-session; no judge code
-pasted):
+A strict SolAPI judge pass over the rebuilt `main.py` scored it 80/100
+and raised six findings. Four were real and were fixed in `main.py`
+(rewritten by hand in-session; no judge code pasted); two were rejected
+against the rules. After the fixes, all gates re-ran unchanged
+(grade-local 100/100, sandbox-sim 13/13, dev scores identical).
 
-1. `log(spike)` crashed on an all-zero recent history, erasing the whole
-   case's answer. Fixed: the feature is defined as 0.0 when there is no
-   positive spike, and each game's scoring is isolated in try/except so
-   one unusable game cannot erase the shortlist.
-2. Short-history level percentile used 0 while the `log_med7` feature used
-   the upper median of the available days. Fixed: one `upper_median`
-   helper serves both, so they always agree (no effect on 7/14-day
-   inputs — all real snapshots).
-3. `platform_drift` assumed every record is a dict; a non-dict record
-   raised. Fixed: non-dict records are skipped; daily histories are
-   sanitized (non-list → empty, negatives → 0) and cached per game.
-4. Model-load failure used to crash before any output was written.
-   Fixed: a missing/corrupt model still writes an (empty) answer per case
-   with a stderr diagnostic; outputs are written atomically.
+Fixed:
 
-Rejected (would have changed validated behavior): re-aligning drift to a
-"common trailing window" (the rules state every history is the same 14
-days, so left-alignment is correct and matches training); switching the
-rank key to `log(need+1)` (numerically negligible, unvalidated); replacing
-the week thresholds with an expected-value abstention rule (the judge
-itself retained the thresholds — LOOCV 12/12 is the evidence for them);
-preserving non-string ids (the checker requires string ids).
+1. **Infinity in a record erased the whole case.** `int(float("inf"))`
+   raises `OverflowError`, which `_int()` did not catch, so one record
+   carrying `Infinity` in `visits` or in a daily count escaped
+   normalization and the whole snapshot fell back to an empty answer.
+   Fixed: `_int()` and `_num()` catch `OverflowError`, and per-record
+   normalization is isolated in try/except so one bad record is skipped
+   alone. Verified with the judge's trigger: the valid game is now
+   ranked first.
+2. **Absurd-magnitude daily counts could overflow float conversion.**
+   `sum(d)/4.0` on counts of 10**308 raises `OverflowError` and the
+   per-game handler silently dropped the game. Fixed at the source:
+   `_daily()` clamps counts to 10**12 — six orders above anything a
+   real snapshot holds (~1e6/day) — so the means can never overflow.
+   Training uses the same `_daily()`, so train/serve cannot drift.
+   Verified: a game with fourteen 10**308 counts is now ranked.
+3. **A cyclic or out-of-range tree could hang prediction.** `Ranker`
+   trusted the model file's indices. Fixed: load-time validation
+   (node shape, finite values, feature-index bounds, child-index
+   bounds incl. negatives, acyclicity + reachability by DFS) and a
+   traversal step bound. Verified: the judge's cyclic tree and a
+   negative child index are both rejected at load with `ValueError`;
+   the shipped weights still load (base 8.009470).
+4. **Temp filename could exceed the 255-byte limit.** `_write_answer`
+   used `out_path + ".tmp"`. Fixed: `tempfile.mkstemp(prefix=".ans-")`
+   in the output dir + `os.replace`, temp unlinked on failure.
+   Verified: a 248-char case stem writes its `.out` correctly.
 
-After the fixes: local checker 13/13 unchanged (identical scores),
-grade-local 100/100 again, sandbox-sim 13/13 again, edge cases
-(all-zero history, empty games, malformed/duplicate records, 3-day
-history, no eligible games) all exit 0 with a valid answer.
+Rejected (would have changed validated behavior or contradicts the
+rules):
+
+- Accepting numeric game ids: RULES.txt defines `id` as a string
+  ("g" then digits) and fails any answer holding anything but an id
+  string — numeric ids are not valid input, so discarding them is
+  correct.
+- Right-aligning mixed-length established histories in
+  `platform_drift`: the rules state every history in a snapshot is
+  the same 14 days (the ex1 example is uniformly 7), so
+  left-alignment is correct and matches training; mixed lengths do
+  not occur.
